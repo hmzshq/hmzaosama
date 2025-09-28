@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/env.d.ts","./src/main.tsx","./src/store.ts","./src/components/SerialPanel.tsx","./src/components/StableDiffusionPanel.tsx","./src/components/ToolpathPreview.tsx","./src/components/VoiceInput.tsx","./src/types/imagetracerjs.d.ts","./src/utils/ImageToSVG.ts","./src/utils/SVG2Gcode.ts"],"version":"5.9.2"}
