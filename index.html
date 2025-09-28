@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voice → Image (Single Page)</title>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --panel: #151923;
+        --panel-2: #1b2130;
+        --text: #e6e8ef;
+        --muted: #aab1c5;
+        --accent: #6aa7ff;
+        --accent-2: #8ee6b8;
+        --danger: #ff6a8a;
+        --warning: #ffd166;
+        --border: #2a3142;
+        --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      }
+
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background: radial-gradient(1200px 800px at 10% -10%, rgba(106,167,255,0.12), transparent 60%),
+                    radial-gradient(1000px 1000px at 120% 10%, rgba(142,230,184,0.1), transparent 55%),
+                    var(--bg);
+        color: var(--text);
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      main#app {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 28px 16px 48px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+
+      h1 {
+        font-size: 22px;
+        margin: 0;
+        letter-spacing: 0.2px;
+      }
+
+      section {
+        background: linear-gradient(180deg, var(--panel), var(--panel-2));
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 16px;
+        margin-top: 14px;
+        box-shadow: var(--shadow);
+      }
+
+      section h2 {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0 0 12px 0;
+        color: #f5f7ff;
+        letter-spacing: 0.2px;
+      }
+
+      details {
+        border-radius: 10px;
+        border: 1px dashed var(--border);
+        padding: 10px 12px;
+        background: #121623;
+      }
+
+      details > summary {
+        cursor: pointer;
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+
+      label { display: inline-flex; align-items: center; gap: 10px; margin: 6px 14px 6px 0; }
+      input[type="text"], input[type="password"], select, textarea {
+        background: #0f1320;
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        outline: none;
+      }
+      textarea { width: 100%; resize: vertical; }
+
+      button, .btn {
+        background: linear-gradient(180deg, #2550a7, #1f4291);
+        color: #fff;
+        border: 1px solid #1b3a80;
+        border-radius: 10px;
+        padding: 10px 14px;
+        cursor: pointer;
+        box-shadow: 0 4px 16px rgba(37, 80, 167, 0.35);
+        transition: transform 0.06s ease, filter 0.2s ease, background 0.2s ease;
+      }
+      button:hover { filter: brightness(1.08); }
+      button:active { transform: translateY(1px); }
+      button[disabled] { opacity: 0.6; cursor: not-allowed; }
+
+      .ghost { background: #171d2a; border-color: var(--border); box-shadow: none; }
+      .danger { background: linear-gradient(180deg, #c23b58, #a52f49); border-color: #8f2640; box-shadow: 0 4px 16px rgba(194, 59, 88, 0.35); }
+
+      .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+      .record-controls { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+      #timer { font-variant-numeric: tabular-nums; color: var(--muted); }
+
+      #audio-playback { width: 100%; margin-top: 8px; }
+      #prompt-input { width: 100%; margin: 8px 0 10px 0; }
+
+      .image-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+      #image-frame {
+        position: relative;
+        display: grid;
+        place-items: center;
+        border: 1px dashed var(--border);
+        border-radius: 12px;
+        min-height: 280px;
+        overflow: hidden;
+        background: repeating-conic-gradient(from 45deg, #0f1320 0% 25%, #0c101a 0% 50%);
+      }
+      #image-frame img { max-width: 100%; height: auto; display: none; }
+      #placeholder { color: var(--muted); font-size: 14px; }
+
+      .result-actions { margin-top: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+      a#download-link.btn { text-decoration: none; display: inline-block; }
+
+      #status { color: var(--accent-2); margin-top: 6px; min-height: 20px; }
+      #error { color: var(--danger); margin-top: 2px; min-height: 20px; }
+
+      .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; background: #0e1320; border: 1px solid var(--border); padding: 2px 6px; border-radius: 6px; color: var(--muted); }
+
+      @media (min-width: 980px) {
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <header>
+        <h1>Voice → Image (Single Page)</h1>
+      </header>
+
+      <section id="settings">
+        <details open>
+          <summary>Settings</summary>
+          <div class="row">
+            <label>
+              Provider
+              <select id="provider">
+                <option value="mock" selected>Mock (no API key)</option>
+                <option value="openai">OpenAI</option>
+              </select>
+            </label>
+
+            <div id="openai-settings" hidden>
+              <label>
+                OpenAI API Key
+                <input type="password" id="openai-api-key" placeholder="sk-..." autocomplete="off" />
+              </label>
+              <label><input type="checkbox" id="remember-key" /> Remember key locally</label>
+              <button id="save-key" type="button" class="ghost">Save</button>
+              <button id="clear-key" type="button" class="ghost">Clear</button>
+            </div>
+
+            <label title="Use the browser's speech recognition if available">
+              <input type="checkbox" id="live-stt" /> Live speech-to-text (browser)
+            </label>
+            <button id="stt-whisper" type="button" class="ghost" title="Transcribe last recording via OpenAI">Transcribe with Whisper</button>
+          </div>
+        </details>
+      </section>
+
+      <div class="grid-2">
+        <section id="voice">
+          <h2>Record your voice</h2>
+          <div class="record-controls">
+            <button id="record-btn" type="button">Start Recording</button>
+            <span id="timer">00:00</span>
+          </div>
+          <audio id="audio-playback" controls></audio>
+          <div id="transcript-wrapper" style="margin-top:10px;">
+            <label for="transcript" style="display:block;margin-bottom:6px;">Transcript / Prompt seed</label>
+            <textarea id="transcript" rows="5" placeholder="Speak or type what you want to generate..."></textarea>
+          </div>
+        </section>
+
+        <section id="prompt">
+          <h2>Image prompt</h2>
+          <input id="prompt-input" type="text" placeholder="Optional: add details to guide the image (style, mood, etc.)" />
+          <div class="image-controls" style="margin-top:8px;">
+            <label>
+              Size
+              <select id="img-size">
+                <option value="512x512">512x512</option>
+                <option value="1024x1024" selected>1024x1024</option>
+                <option value="256x256">256x256</option>
+              </select>
+            </label>
+            <button id="generate-btn" type="button">Generate Image</button>
+            <button id="regenerate-btn" type="button" class="ghost" disabled>Regenerate</button>
+          </div>
+        </section>
+      </div>
+
+      <section id="result">
+        <h2>Result</h2>
+        <div id="image-frame">
+          <div id="placeholder">No image yet.</div>
+          <img id="result-img" alt="Generated image" />
+        </div>
+        <div class="result-actions">
+          <a id="download-link" class="btn ghost" href="#" download="generated.png">Download</a>
+          <button id="copy-btn" type="button" class="ghost">Copy to clipboard</button>
+        </div>
+      </section>
+
+      <section id="messages" aria-live="polite">
+        <div id="status"></div>
+        <div id="error" role="alert"></div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        const providerSelect = document.getElementById('provider');
+        const openaiSettingsEl = document.getElementById('openai-settings');
+        const apiKeyInput = document.getElementById('openai-api-key');
+        const rememberKeyChk = document.getElementById('remember-key');
+        const saveKeyBtn = document.getElementById('save-key');
+        const clearKeyBtn = document.getElementById('clear-key');
+        const liveSttChk = document.getElementById('live-stt');
+        const whisperBtn = document.getElementById('stt-whisper');
+
+        const recordBtn = document.getElementById('record-btn');
+        const timerEl = document.getElementById('timer');
+        const audioEl = document.getElementById('audio-playback');
+        const transcriptEl = document.getElementById('transcript');
+        const promptInput = document.getElementById('prompt-input');
+        const sizeSelect = document.getElementById('img-size');
+        const generateBtn = document.getElementById('generate-btn');
+        const regenerateBtn = document.getElementById('regenerate-btn');
+        const imgEl = document.getElementById('result-img');
+        const placeholderEl = document.getElementById('placeholder');
+        const downloadLink = document.getElementById('download-link');
+        const copyBtn = document.getElementById('copy-btn');
+        const statusEl = document.getElementById('status');
+        const errorEl = document.getElementById('error');
+
+        /** State */
+        let mediaRecorder = null;
+        let mediaStream = null;
+        let audioChunks = [];
+        let isRecording = false;
+        let recordStartedAt = 0;
+        let timerInterval = null;
+        let currentAudioBlob = null;
+        let whisperInFlight = false;
+
+        // Browser STT
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        let interimTranscript = '';
+        let finalizedTranscript = '';
+
+        // Last generation request for regenerate
+        let lastGenerationRequest = null; // { provider, prompt, size }
+
+        function setStatus(message) {
+          statusEl.textContent = message || '';
+        }
+
+        function setError(message) {
+          errorEl.textContent = message || '';
+        }
+
+        function fmtTime(totalSeconds) {
+          const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+          const seconds = Math.floor(totalSeconds % 60).toString().padStart(2, '0');
+          return `${minutes}:${seconds}`;
+        }
+
+        function tickTimer() {
+          const elapsed = (Date.now() - recordStartedAt) / 1000;
+          timerEl.textContent = fmtTime(elapsed);
+        }
+
+        function ensureRecognition() {
+          if (!SpeechRecognition) return null;
+          if (recognition) return recognition;
+          recognition = new SpeechRecognition();
+          recognition.lang = 'en-US';
+          recognition.continuous = true;
+          recognition.interimResults = true;
+          recognition.maxAlternatives = 1;
+
+          recognition.onresult = (event) => {
+            let interim = '';
+            let final = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const res = event.results[i];
+              if (res.isFinal) final += res[0].transcript;
+              else interim += res[0].transcript;
+            }
+            if (final) finalizedTranscript += (finalizedTranscript ? ' ' : '') + final.trim();
+            interimTranscript = interim.trim();
+            transcriptEl.value = [finalizedTranscript, interimTranscript].filter(Boolean).join(' ');
+          };
+
+          recognition.onerror = (e) => {
+            setError(`Speech recognition error: ${e.error || 'unknown'}`);
+          };
+
+          recognition.onend = () => {
+            // Auto-restart during recording
+            if (isRecording && liveSttChk.checked) {
+              try { recognition.start(); } catch (_) {}
+            }
+          };
+          return recognition;
+        }
+
+        function toggleProviderSettings() {
+          const provider = providerSelect.value;
+          openaiSettingsEl.hidden = provider !== 'openai';
+          whisperBtn.disabled = provider !== 'openai';
+        }
+
+        function loadSavedKey() {
+          const saved = localStorage.getItem('openai_api_key');
+          if (saved) {
+            apiKeyInput.value = saved;
+            rememberKeyChk.checked = true;
+          }
+        }
+
+        function getApiKey() {
+          const direct = apiKeyInput.value.trim();
+          if (direct) return direct;
+          const saved = localStorage.getItem('openai_api_key') || '';
+          return saved;
+        }
+
+        function persistKey() {
+          const key = apiKeyInput.value.trim();
+          if (!rememberKeyChk.checked) {
+            localStorage.removeItem('openai_api_key');
+            setStatus('Key not remembered.');
+            return;
+          }
+          if (key) {
+            localStorage.setItem('openai_api_key', key);
+            setStatus('API key saved locally.');
+          } else {
+            setError('Enter a key before saving.');
+          }
+        }
+
+        function clearKey() {
+          apiKeyInput.value = '';
+          rememberKeyChk.checked = false;
+          localStorage.removeItem('openai_api_key');
+          setStatus('API key cleared.');
+        }
+
+        async function startRecording() {
+          setError('');
+          setStatus('Requesting microphone...');
+          try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          } catch (err) {
+            setError('Microphone permission denied or unavailable.');
+            setStatus('');
+            return;
+          }
+
+          const options = {};
+          const candidates = [
+            'audio/webm;codecs=opus',
+            'audio/webm',
+            'audio/ogg;codecs=opus',
+            ''
+          ];
+          let selectedType = '';
+          for (const t of candidates) {
+            if (!t || (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t))) {
+              selectedType = t;
+              break;
+            }
+          }
+          if (selectedType) options.mimeType = selectedType;
+
+          try {
+            mediaRecorder = new MediaRecorder(mediaStream, options);
+          } catch (err) {
+            setError('Recording is not supported in this browser.');
+            return;
+          }
+
+          audioChunks = [];
+          mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
+          mediaRecorder.onstop = () => {
+            const blobType = mediaRecorder.mimeType || 'audio/webm';
+            currentAudioBlob = new Blob(audioChunks, { type: blobType });
+            const url = URL.createObjectURL(currentAudioBlob);
+            audioEl.src = url;
+            setStatus('Recording stopped. You can play back or transcribe.');
+          };
+
+          try { mediaRecorder.start(); } catch (err) { setError('Failed to start recording.'); return; }
+          isRecording = true;
+          recordStartedAt = Date.now();
+          timerEl.textContent = '00:00';
+          timerInterval = setInterval(tickTimer, 200);
+          recordBtn.textContent = 'Stop Recording';
+          recordBtn.classList.add('danger');
+          setStatus('Recording...');
+
+          // Start browser STT if enabled
+          if (liveSttChk.checked && SpeechRecognition) {
+            finalizedTranscript = '';
+            interimTranscript = '';
+            const rec = ensureRecognition();
+            try { rec && rec.start(); } catch (_) {}
+          }
+        }
+
+        function stopRecording() {
+          if (!isRecording) return;
+          isRecording = false;
+          try { mediaRecorder && mediaRecorder.stop(); } catch (_) {}
+          try { mediaStream && mediaStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+          clearInterval(timerInterval);
+          recordBtn.textContent = 'Start Recording';
+          recordBtn.classList.remove('danger');
+          setStatus('Finalizing audio...');
+          if (recognition) {
+            try { recognition.stop(); } catch (_) {}
+          }
+        }
+
+        async function transcribeWithWhisper() {
+          setError('');
+          if (!currentAudioBlob) { setError('Record something first.'); return; }
+          const key = getApiKey();
+          if (!key) { setError('OpenAI API key required.'); return; }
+          if (whisperInFlight) return;
+          whisperInFlight = true;
+          setStatus('Transcribing with Whisper...');
+
+          try {
+            const file = new File([currentAudioBlob], 'audio.webm', { type: currentAudioBlob.type || 'audio/webm' });
+            const form = new FormData();
+            form.append('file', file);
+            form.append('model', 'whisper-1');
+            form.append('response_format', 'json');
+            form.append('temperature', '0');
+
+            const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+              method: 'POST',
+              headers: { 'Authorization': `Bearer ${key}` },
+              body: form
+            });
+            if (!res.ok) {
+              const text = await res.text();
+              throw new Error(text || 'Transcription failed');
+            }
+            const data = await res.json();
+            const text = (data.text || '').trim();
+            if (text) {
+              transcriptEl.value = text;
+              setStatus('Transcription complete.');
+            } else {
+              setError('No text returned from Whisper.');
+            }
+          } catch (err) {
+            setError('Transcription error: ' + (err && err.message ? err.message : 'Unknown error'));
+          } finally {
+            whisperInFlight = false;
+          }
+        }
+
+        function buildPrompt() {
+          const fromSpeech = (transcriptEl.value || '').trim();
+          const extra = (promptInput.value || '').trim();
+          if (fromSpeech && extra) return `${fromSpeech}. ${extra}`;
+          return fromSpeech || extra || 'A beautiful, highly detailed illustration';
+        }
+
+        async function generateImage() {
+          setError('');
+          const provider = providerSelect.value;
+          const prompt = buildPrompt();
+          const size = sizeSelect.value;
+          setStatus('Generating image...');
+          disableGen(true);
+          try {
+            let dataUrl = '';
+            if (provider === 'openai') {
+              dataUrl = await generateImageWithOpenAI(prompt, size);
+            } else {
+              dataUrl = await generateImageMock(prompt, size);
+            }
+            applyImageResult(dataUrl);
+            lastGenerationRequest = { provider, prompt, size };
+            regenerateBtn.disabled = false;
+            setStatus('Done.');
+          } catch (err) {
+            setError('Image generation error: ' + (err && err.message ? err.message : 'Unknown error'));
+          } finally {
+            disableGen(false);
+          }
+        }
+
+        async function regenerateImage() {
+          if (!lastGenerationRequest) return;
+          const { provider, prompt, size } = lastGenerationRequest;
+          setError('');
+          setStatus('Regenerating image...');
+          disableGen(true);
+          try {
+            let dataUrl = '';
+            if (provider === 'openai') dataUrl = await generateImageWithOpenAI(prompt, size);
+            else dataUrl = await generateImageMock(prompt, size);
+            applyImageResult(dataUrl);
+            setStatus('Done.');
+          } catch (err) {
+            setError('Regenerate error: ' + (err && err.message ? err.message : 'Unknown error'));
+          } finally {
+            disableGen(false);
+          }
+        }
+
+        function disableGen(disabled) {
+          generateBtn.disabled = !!disabled;
+          regenerateBtn.disabled = !!disabled || !lastGenerationRequest;
+        }
+
+        async function generateImageWithOpenAI(prompt, size) {
+          const key = getApiKey();
+          if (!key) throw new Error('OpenAI API key required.');
+          const body = {
+            model: 'gpt-image-1',
+            prompt,
+            size,
+            n: 1,
+            response_format: 'b64_json'
+          };
+          const res = await fetch('https://api.openai.com/v1/images/generations', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${key}`
+            },
+            body: JSON.stringify(body)
+          });
+          if (!res.ok) {
+            const text = await res.text();
+            throw new Error(text || 'Generation failed');
+          }
+          const data = await res.json();
+          if (!data || !data.data || !data.data[0]) throw new Error('Invalid response');
+          const b64 = data.data[0].b64_json || '';
+          if (!b64) throw new Error('No image returned');
+          return `data:image/png;base64,${b64}`;
+        }
+
+        async function generateImageMock(prompt, size) {
+          const [w, h] = size.split('x').map(Number);
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+
+          // Background gradient
+          const g = ctx.createLinearGradient(0, 0, w, h);
+          const hue = Math.abs(hashString(prompt)) % 360;
+          g.addColorStop(0, `hsl(${hue}, 70%, 18%)`);
+          g.addColorStop(1, `hsl(${(hue+60)%360}, 70%, 22%)`);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+
+          // Decorative circles
+          ctx.globalAlpha = 0.22;
+          for (let i = 0; i < 14; i++) {
+            const r = (hashString(prompt + ':' + i) % Math.min(w, h)) / 6 + 14;
+            const x = (hashString('x'+i+prompt) % w);
+            const y = (hashString('y'+i+prompt) % h);
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fillStyle = `hsl(${(hue + i*12)%360}, 70%, ${28 + (i%5)*4}%)`;
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+
+          // Text overlay
+          const text = prompt.length > 120 ? prompt.slice(0, 117) + '…' : prompt;
+          ctx.fillStyle = 'rgba(255,255,255,0.9)';
+          ctx.font = `${Math.max(14, Math.round(w/28))}px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto`;
+          wrapText(ctx, text, 24, h - Math.max(48, Math.round(h/6)), Math.round(w - 48), Math.max(20, Math.round(w/34)));
+
+          return canvas.toDataURL('image/png');
+        }
+
+        function applyImageResult(dataUrl) {
+          if (!dataUrl) return;
+          imgEl.src = dataUrl;
+          imgEl.style.display = 'block';
+          placeholderEl.style.display = 'none';
+          downloadLink.href = dataUrl;
+        }
+
+        function hashString(str) {
+          let h = 2166136261 >>> 0; // FNV-1a 32-bit
+          for (let i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+          }
+          return h >>> 0;
+        }
+
+        function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+          const words = text.split(/\s+/);
+          let line = '';
+          for (let i = 0; i < words.length; i++) {
+            const test = line ? line + ' ' + words[i] : words[i];
+            const { width } = ctx.measureText(test);
+            if (width > maxWidth && i > 0) {
+              ctx.fillText(line, x, y);
+              line = words[i];
+              y += lineHeight;
+            } else {
+              line = test;
+            }
+          }
+          if (line) ctx.fillText(line, x, y);
+        }
+
+        async function copyImageToClipboard() {
+          setError('');
+          if (!imgEl.src) { setError('No image to copy.'); return; }
+          try {
+            const res = await fetch(imgEl.src);
+            const blob = await res.blob();
+            await navigator.clipboard.write([
+              new ClipboardItem({ [blob.type]: blob })
+            ]);
+            setStatus('Image copied to clipboard.');
+          } catch (err) {
+            setError('Copy failed. Your browser may not support this.');
+          }
+        }
+
+        // Events
+        providerSelect.addEventListener('change', toggleProviderSettings);
+        saveKeyBtn.addEventListener('click', persistKey);
+        clearKeyBtn.addEventListener('click', clearKey);
+        whisperBtn.addEventListener('click', transcribeWithWhisper);
+
+        recordBtn.addEventListener('click', () => {
+          if (isRecording) stopRecording(); else startRecording();
+        });
+        generateBtn.addEventListener('click', generateImage);
+        regenerateBtn.addEventListener('click', regenerateImage);
+        copyBtn.addEventListener('click', copyImageToClipboard);
+
+        // Init
+        toggleProviderSettings();
+        loadSavedKey();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setError('This browser does not support recording.');
+          recordBtn.disabled = true;
+        }
+        if (!SpeechRecognition) {
+          liveSttChk.disabled = true;
+          liveSttChk.parentElement.title = 'Speech recognition is not available in this browser.';
+        }
+      })();
+    </script>
+  </body>
+</html>
+
